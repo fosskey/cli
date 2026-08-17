@@ -1,0 +1,184 @@
+.TH FOSS 1 "January 2023" "foss 0.1.0" "Fosskey CLI Manual"
+.SH NAME
+foss \- free, open-source, secure, self-custodial command-line keychain
+.SH SYNOPSIS
+.B foss
+.I COMMAND
+.RI [ ARGS ]
+.br
+.B foss
+.RB [ \-h | \-\-help ]
+.br
+.B foss
+.RB [ \-v | \-\-version ]
+.SH DESCRIPTION
+.B foss
+is the command-line interface for Fosskey, a local, self-custodial
+secret/password vault. No secret ever leaves the machine and no data is
+sent to a remote server.
+.PP
+Each secret is stored under a
+.I name
+you choose (e.g. a service name like "Gmail"). Every operation on the
+vault \(em except
+.B ls
+\(em is protected by a single master key, which is never itself stored.
+Instead, Argon2id derives a 256-bit key from the master key and a random
+128-bit salt; the derived key and a random 192-bit nonce are then used to
+encrypt the secret with XChaCha20-Poly1305 AEAD. The nonce, ciphertext,
+and salt are concatenated and written to the vault file (see
+.B FILES
+below).
+.PP
+.B foss
+will interactively prompt for the master key (and, where relevant, a
+new secret) on the controlling terminal; it does not accept the master
+key or secret as a command-line argument or environment variable, so
+they never appear in your shell history or in
+.BR ps (1)
+output.
+.SH COMMANDS
+.TP
+.BI "insert " NAME
+Insert a new secret under
+.IR NAME .
+Prompts for the master key and then for the secret to store. Fails if
+.I NAME
+already exists in the vault.
+.TP
+.B ls
+List the names of every secret currently stored in the vault, printed
+as a tree. Prompts for the master key. Prints
+.RB \(lq "Vault is empty" \(rq
+if the vault has no entries.
+.TP
+.BI "fetch " NAME
+Decrypt and print the secret stored under
+.IR NAME .
+Prompts for the master key. Fails if
+.I NAME
+is not found or the master key is incorrect.
+.TP
+.BI "update " NAME
+Replace the secret stored under
+.I NAME
+with a new one. Prompts for the master key and then for the new secret.
+Fails if
+.I NAME
+does not already exist.
+.TP
+.BI "delete " NAME
+Remove
+.I NAME
+and its secret from the vault. Prompts for the master key. Fails if
+.I NAME
+does not exist.
+.TP
+.B rekey
+Change the master key for the entire vault. Prompts for the current
+master key, then for the new master key, and re-encrypts every entry
+under the new key. Fails if the vault is empty (there is nothing to
+rekey).
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show usage information for
+.B foss
+or for a given subcommand
+.RI ( "foss COMMAND \-\-help" ).
+.TP
+.BR \-v ", " \-\-version
+Print the
+.B foss
+version number and exit.
+.SH EXIT STATUS
+.B foss
+exits
+.B 0
+on success. It exits
+.B 1
+if the master key is incorrect, if
+.I NAME
+is not found (for
+.BR fetch / update / delete ),
+if
+.I NAME
+already exists (for
+.BR insert ),
+if
+.B rekey
+is run against an empty vault, on Ctrl-C during a prompt, or on any
+other internal error.
+.SH FILES
+.TP
+.I ~/.foss/vault
+The encrypted vault. Contains the salt, nonce, and ciphertext for every
+stored secret. This is the only file
+.B foss
+reads or writes; back it up like you would a password database. On
+Windows this is
+.IR "%USERPROFILE%\e.foss\evault" .
+.SH SECURITY CONSIDERATIONS
+The master key is never written to disk; it is only ever held in
+memory for the duration of a command. Losing the master key means the
+vault cannot be decrypted \(em there is no recovery mechanism. Argon2id
+and XChaCha20-Poly1305 are used with parameters intended to be
+brute-force resistant even on high-end hardware; see the project
+README for the vendor's cost estimate for an 8-character master key.
+.SH EXAMPLES
+Insert a new secret named "Gmail":
+.PP
+.EX
+.RS
+$ foss insert Gmail
+Enter master key: [···]
+Enter new secret: [···]
+Gmail is now inserted into the vault
+.RE
+.EE
+.PP
+List everything in the vault:
+.PP
+.EX
+.RS
+$ foss ls
+Enter master key: [···]
+Vault
+├──Gmail
+└──Twitter
+.RE
+.EE
+.PP
+Fetch a secret:
+.PP
+.EX
+.RS
+$ foss fetch Gmail
+Enter master key: [···]
+MyGma!lP@55
+.RE
+.EE
+.PP
+Change the master key for the whole vault:
+.PP
+.EX
+.RS
+$ foss rekey
+Enter old master key: [···]
+Enter new master key: [···]
+Masterkey is now changed
+.RE
+.EE
+.SH BUGS
+Report issues at
+.UR https://github.com/fosskey/cli/issues
+.UE .
+.SH AUTHOR
+Fosskey (https://fosskey.com)
+.SH SEE ALSO
+Project source and documentation:
+.UR https://github.com/fosskey/cli
+.UE ,
+underlying vault library:
+.UR https://github.com/fosskey/vault
+.UE .
